@@ -1,0 +1,12 @@
+{
+  "name": "shipment-google-tts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tts": "node scripts/generate-voice.mjs"
+  },
+  "dependencies": {
+    "@google-cloud/text-to-speech": "^6.2.0"
+  }
+}
