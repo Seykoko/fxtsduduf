@@ -45,10 +45,7 @@ jobs:
           path = Path("engine/src/engine/rig.js")
           source = path.read_text(encoding="utf-8")
           needle = "export function shade(hex, k) {"
-          replacement = """export function shade(hex, k) {
-            if (typeof hex !== 'string' or not __import__('re').fullmatch(r'#[0-9a-fA-F]{6}', hex):
-              hex = '#808080'
-          """
+          replacement = "export function shade(hex, k) {\\n  if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) hex = '#808080';"
           if needle not in source:
               raise SystemExit("Could not locate shade() in engine/src/engine/rig.js")
           source = source.replace(needle, replacement, 1)
