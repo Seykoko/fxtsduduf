@@ -73,6 +73,11 @@ jobs:
           PY
           test -s engine/public/voiceover.mp3
 
+      - name: Install FFmpeg for audio conversion
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
       - name: Prepare the Remotion voice track and match film duration
         working-directory: engine
         run: |
