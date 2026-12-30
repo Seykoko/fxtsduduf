@@ -1,0 +1,56 @@
+name: Shipment - Google TTS
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: Google TTS language code
+        required: true
+        default: en-US
+      voice:
+        description: Google TTS voice name
+        required: true
+        default: en-US-Neural2-F
+      speaking_rate:
+        description: Speaking rate (0.25 to 4.0)
+        required: true
+        default: "1.0"
+
+jobs:
+  generate-voice:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install TTS dependencies
+        working-directory: Shipment
+        run: npm install
+      - name: Configure Google credentials
+        env:
+          GCP_TTS_CREDENTIALS: ${{ secrets.GCP_TTS_CREDENTIALS }}
+        run: |
+          test -n "$GCP_TTS_CREDENTIALS" || (echo "Missing GCP_TTS_CREDENTIALS repository secret" && exit 1)
+          printf '%s' "$GCP_TTS_CREDENTIALS" > "$RUNNER_TEMP/google-tts-key.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/google-tts-key.json" >> "$GITHUB_ENV"
+      - name: Generate voice-over
+        working-directory: Shipment
+        env:
+          TTS_LANGUAGE: ${{ inputs.language }}
+          TTS_VOICE: ${{ inputs.voice }}
+          TTS_SPEAKING_RATE: ${{ inputs.speaking_rate }}
+        run: npm run tts
+      - name: Upload MP3
+        uses: actions/upload-artifact@v4
+        with:
+          name: shipment-voiceover
+          path: engine/public/voiceover.mp3
+          if-no-files-found: error
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/google-tts-key.json"
