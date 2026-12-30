@@ -28,9 +28,11 @@ jobs:
 
       - name: Extract the original Remotion and Three.js engine from the uploaded ZIP
         run: |
-          test -s "િિિ.zip"
+          ZIP_FILE="$(find . -maxdepth 1 -type f -name '*.zip' -print -quit)"
+          test -n "$ZIP_FILE" && test -s "$ZIP_FILE" || { echo "::error::No non-empty ZIP archive found in repository root"; ls -la; exit 1; }
+          echo "Using ZIP archive: $ZIP_FILE"
           mkdir -p "$RUNNER_TEMP/zip-source" engine/work
-          unzip -q "િિિ.zip" -d "$RUNNER_TEMP/zip-source"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/zip-source"
           ENGINE_PACKAGE="$(find "$RUNNER_TEMP/zip-source" -path '*/engine/package.json' -print -quit)"
           test -n "$ENGINE_PACKAGE" || { echo "::error::The uploaded ZIP does not contain engine/package.json"; exit 1; }
           ENGINE_SOURCE="$(dirname "$ENGINE_PACKAGE")"
