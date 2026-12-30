@@ -1,4 +1,4 @@
-name: House Moves Every Night - Google TTS and Render
+name: House Moves Every Night - Google TTS and ZIP Engine Render
 
 on:
   workflow_dispatch:
@@ -17,7 +17,9 @@ on:
         default: "1.0"
   push:
     paths:
+      - "િિિ.zip"
       - "script/house-moves-every-night.txt"
+      - "film/**"
       - "Shipment/scripts/generate-voice.mjs"
       - ".github/workflows/house-moves-tts-render.yml"
 
@@ -27,19 +29,34 @@ permissions:
 jobs:
   voice-and-render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract the original Remotion and Three.js engine from the uploaded ZIP
+        run: |
+          test -s "િિિ.zip"
+          mkdir -p "$RUNNER_TEMP/zip-source" engine
+          unzip -q "િિિ.zip" 'roundhead-soft3d-stories/engine/*' -d "$RUNNER_TEMP/zip-source"
+          cp -a "$RUNNER_TEMP/zip-source/roundhead-soft3d-stories/engine/." engine/
+          test -s engine/package.json
+          test -s engine/src/engine/kit.js
+          cp film/house-moves-every-night.js engine/src/film/film.js
+          cp film/my_sfx.py engine/work/my_sfx.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            Shipment/package.json
+            engine/package-lock.json
 
       - name: Install Google TTS dependencies
         working-directory: Shipment
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Configure Google Cloud credentials
         env:
@@ -50,7 +67,7 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP + '/google-tts-key.json', 'utf8'))"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/google-tts-key.json" >> "$GITHUB_ENV"
 
-      - name: Generate Kobi voice-over MP3
+      - name: Generate the English Google TTS voice-over
         env:
           TTS_LANGUAGE: ${{ inputs.language || 'en-US' }}
           TTS_VOICE: ${{ inputs.voice || 'en-US-Neural2-F' }}
@@ -61,34 +78,60 @@ jobs:
             --output engine/public/voiceover.mp3
           test -s engine/public/voiceover.mp3
 
-      - name: Install Remotion and Three.js engine dependencies
-        if: ${{ hashFiles('engine/package.json') != '' }}
+      - name: Prepare the Remotion voice track and match film duration
         working-directory: engine
-        run: npm install
+        run: |
+          ffmpeg -y -v error -i public/voiceover.mp3 -af apad=pad_dur=1.0 -ar 48000 public/vo.wav
+          python3 - <<'PY'
+          import re, wave
+          with wave.open('public/vo.wav', 'rb') as f:
+              duration = f.getnframes() / f.getframerate()
+          path = 'src/film/film.js'
+          source = open(path, encoding='utf-8').read()
+          source, count = re.subn(r'end: 30\.4', f'end: {duration:.2f}', source, count=1)
+          if count != 1:
+              raise SystemExit('Could not set the film end to the generated voice duration')
+          open(path, 'w', encoding='utf-8').write(source)
+          print(f'Voice and picture duration set to {duration:.2f}s')
+          PY
 
-      - name: Render video with the ZIP engine
-        if: ${{ hashFiles('engine/package.json') != '' }}
+      - name: Set up Python sound-mix dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install the original engine and sound-mix dependencies
+        working-directory: engine
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install --disable-pip-version-check numpy scipy
+
+      - name: Build sound effects from the ZIP sound library
+        working-directory: engine
+        run: |
+          python3 work/my_sfx.py
+          test -s public/sfx.wav
+          test -s out/Voice_and_SFX.mp3
+          test -s out/SFX_timeline.html
+
+      - name: Check the actual story film
+        working-directory: engine
+        run: npm run check
+
+      - name: Render the 1080p 16:9 video
         working-directory: engine
         run: npm run render
 
-      - name: Upload MP3
+      - name: Upload finished video and audio
         uses: actions/upload-artifact@v4
         with:
-          name: house-moves-every-night-voiceover
-          path: engine/public/voiceover.mp3
+          name: house-moves-every-night-final
+          path: |
+            engine/out/film.mp4
+            engine/out/Voice_and_SFX.mp3
+            engine/out/SFX_timeline.html
+            engine/public/voiceover.mp3
           if-no-files-found: error
-
-      - name: Upload rendered MP4
-        if: ${{ hashFiles('engine/package.json') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: house-moves-every-night-video
-          path: engine/out/film.mp4
-          if-no-files-found: error
-
-      - name: Explain skipped render when ZIP engine is absent
-        if: ${{ hashFiles('engine/package.json') == '' }}
-        run: echo "::warning::Google TTS completed, but the ZIP Remotion engine is not present at engine/package.json. Render was skipped to avoid rendering the unrelated starter/demo."
 
       - name: Remove temporary Google credentials
         if: always()
