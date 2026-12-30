@@ -38,8 +38,11 @@ jobs:
         run: |
           test -s "િિિ.zip"
           mkdir -p "$RUNNER_TEMP/zip-source" engine/work
-          unzip -q "િિિ.zip" 'roundhead-soft3d-stories/engine/*' -d "$RUNNER_TEMP/zip-source"
-          cp -a "$RUNNER_TEMP/zip-source/roundhead-soft3d-stories/engine/." engine/
+          unzip -q "િિિ.zip" -d "$RUNNER_TEMP/zip-source"
+          ENGINE_PACKAGE="$(find "$RUNNER_TEMP/zip-source" -path '*/engine/package.json' -print -quit)"
+          test -n "$ENGINE_PACKAGE" || { echo "::error::The uploaded ZIP does not contain engine/package.json"; exit 1; }
+          ENGINE_SOURCE="$(dirname "$ENGINE_PACKAGE")"
+          cp -a "$ENGINE_SOURCE/." engine/
           test -s engine/package.json
           test -s engine/src/engine/kit.js
           cp film/house-moves-every-night.js engine/src/film/film.js
