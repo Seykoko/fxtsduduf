@@ -37,7 +37,7 @@ jobs:
       - name: Extract the original Remotion and Three.js engine from the uploaded ZIP
         run: |
           test -s "િિિ.zip"
-          mkdir -p "$RUNNER_TEMP/zip-source" engine
+          mkdir -p "$RUNNER_TEMP/zip-source" engine/work
           unzip -q "િિિ.zip" 'roundhead-soft3d-stories/engine/*' -d "$RUNNER_TEMP/zip-source"
           cp -a "$RUNNER_TEMP/zip-source/roundhead-soft3d-stories/engine/." engine/
           test -s engine/package.json
@@ -49,10 +49,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            Shipment/package.json
-            engine/package-lock.json
 
       - name: Install Google TTS dependencies
         working-directory: Shipment
