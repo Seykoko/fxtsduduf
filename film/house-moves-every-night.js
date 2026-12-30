@@ -64,3 +64,5 @@ S(26.4, 'I live here.”', {
 });
 
 export const film = makeFilm(L, {format: '16:9', fps: 24, end: 30.4, audio: 'vo.wav', sfx: 'sfx.wav', title: 'THE HOUSE THAT MOVES EVERY NIGHT'});
+
+// Trigger the automatic voice-and-render workflow after removing the Google credential dependency.
