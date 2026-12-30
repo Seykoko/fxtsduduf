@@ -17,7 +17,7 @@ on:
         default: "1.0"
   push:
     paths:
-      - "િિિ.zip"
+      - "ិិិ.zip"
       - "script/house-moves-every-night.txt"
       - "film/**"
       - "Shipment/scripts/generate-voice.mjs"
@@ -36,9 +36,9 @@ jobs:
 
       - name: Extract the original Remotion and Three.js engine from the uploaded ZIP
         run: |
-          test -s "િિિ.zip"
+          test -s "ិិិ.zip"
           mkdir -p "$RUNNER_TEMP/zip-source" engine/work
-          unzip -q "િિિ.zip" -d "$RUNNER_TEMP/zip-source"
+          unzip -q "ិិិ.zip" -d "$RUNNER_TEMP/zip-source"
           ENGINE_PACKAGE="$(find "$RUNNER_TEMP/zip-source" -path '*/engine/package.json' -print -quit)"
           test -n "$ENGINE_PACKAGE" || { echo "::error::The uploaded ZIP does not contain engine/package.json"; exit 1; }
           ENGINE_SOURCE="$(dirname "$ENGINE_PACKAGE")"
