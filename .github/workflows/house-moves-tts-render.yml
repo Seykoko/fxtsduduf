@@ -1,20 +1,12 @@
-name: House Moves Every Night - Google TTS and ZIP Engine Render
+name: House Moves Every Night - Auto Voice and ZIP Engine Render
 
 on:
   workflow_dispatch:
     inputs:
-      language:
-        description: Google TTS language
-        required: true
-        default: en-US
       voice:
-        description: Google TTS voice
+        description: English neural voice
         required: true
-        default: en-US-Neural2-F
-      speaking_rate:
-        description: Speaking rate (0.25 to 4.0)
-        required: true
-        default: "1.0"
+        default: en-US-AriaNeural
   push:
     paths:
       - "ិិិ.zip"
@@ -53,28 +45,32 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Google TTS dependencies
-        working-directory: Shipment
-        run: npm install --no-audit --no-fund
+      - name: Set up Python for automatic neural voice
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: Configure Google Cloud credentials
-        env:
-          GCP_TTS_CREDENTIALS: ${{ secrets.GCP_TTS_CREDENTIALS }}
-        run: |
-          test -n "$GCP_TTS_CREDENTIALS" || { echo "::error::Missing GCP_TTS_CREDENTIALS repository secret"; exit 1; }
-          printf '%s' "$GCP_TTS_CREDENTIALS" > "$RUNNER_TEMP/google-tts-key.json"
-          node -e "JSON.parse(require('fs').readFileSync(process.env.RUNNER_TEMP + '/google-tts-key.json', 'utf8'))"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/google-tts-key.json" >> "$GITHUB_ENV"
+      - name: Install automatic neural voice dependency
+        run: python -m pip install --disable-pip-version-check edge-tts
 
-      - name: Generate the English Google TTS voice-over
+      - name: Generate the English neural voice-over automatically
         env:
-          TTS_LANGUAGE: ${{ inputs.language || 'en-US' }}
-          TTS_VOICE: ${{ inputs.voice || 'en-US-Neural2-F' }}
-          TTS_SPEAKING_RATE: ${{ inputs.speaking_rate || '1.0' }}
+          TTS_VOICE: ${{ inputs.voice || 'en-US-AriaNeural' }}
         run: |
-          node Shipment/scripts/generate-voice.mjs \
-            --input script/house-moves-every-night.txt \
-            --output engine/public/voiceover.mp3
+          python - <<'PY'
+          import asyncio, os
+          from pathlib import Path
+          import edge_tts
+
+          text = Path("script/house-moves-every-night.txt").read_text(encoding="utf-8").strip()
+          if not text:
+              raise SystemExit("Story script is empty")
+          async def main():
+              voice = os.environ.get("TTS_VOICE", "en-US-AriaNeural")
+              await edge_tts.Communicate(text, voice).save("engine/public/voiceover.mp3")
+              print(f"Voice-over generated with {voice}")
+          asyncio.run(main())
+          PY
           test -s engine/public/voiceover.mp3
 
       - name: Prepare the Remotion voice track and match film duration
@@ -132,6 +128,3 @@ jobs:
             engine/public/voiceover.mp3
           if-no-files-found: error
 
-      - name: Remove temporary Google credentials
-        if: always()
-        run: rm -f "$RUNNER_TEMP/google-tts-key.json"
