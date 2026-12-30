@@ -9,7 +9,7 @@ on:
         default: en-US-AriaNeural
   push:
     paths:
-      - "ិិិ.zip"
+      - "િિિ.zip"
       - "script/house-moves-every-night.txt"
       - "film/**"
       - "Shipment/scripts/generate-voice.mjs"
@@ -28,9 +28,9 @@ jobs:
 
       - name: Extract the original Remotion and Three.js engine from the uploaded ZIP
         run: |
-          test -s "ិិិ.zip"
+          test -s "િિિ.zip"
           mkdir -p "$RUNNER_TEMP/zip-source" engine/work
-          unzip -q "ិិិ.zip" -d "$RUNNER_TEMP/zip-source"
+          unzip -q "િિિ.zip" -d "$RUNNER_TEMP/zip-source"
           ENGINE_PACKAGE="$(find "$RUNNER_TEMP/zip-source" -path '*/engine/package.json' -print -quit)"
           test -n "$ENGINE_PACKAGE" || { echo "::error::The uploaded ZIP does not contain engine/package.json"; exit 1; }
           ENGINE_SOURCE="$(dirname "$ENGINE_PACKAGE")"
@@ -39,18 +39,23 @@ jobs:
           test -s engine/src/engine/kit.js
           cp film/house-moves-every-night.js engine/src/film/film.js
           cp film/my_sfx.py engine/work/my_sfx.py
-          # Keep the original engine renderable when an optional character color is absent.
+          # Guard missing optional palette values at the actual CanvasGradient call sites.
           python3 - <<'PY'
           from pathlib import Path
           path = Path("engine/src/engine/rig.js")
           source = path.read_text(encoding="utf-8")
           needle = "export function shade(hex, k) {"
-          replacement = "export function shade(hex, k) {" + chr(10) + "  if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) hex = '#808080';"
           if needle not in source:
               raise SystemExit("Could not locate shade() in engine/src/engine/rig.js")
-          source = source.replace(needle, replacement, 1)
+          source = source.replace(
+              needle,
+              needle + chr(10) + "  if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) hex = '#808080';",
+              1
+          )
+          source = source.replace("g.addColorStop(.45, col);", "g.addColorStop(.45, typeof col === 'string' ? col : '#808080');")
+          source = source.replace("g.addColorStop(.6, ch.beardCol);", "g.addColorStop(.6, typeof ch.beardCol === 'string' ? ch.beardCol : '#808080');")
           path.write_text(source, encoding="utf-8")
-          print("Applied safe fallback for missing optional character colors")
+          print("Applied safe fallbacks to optional character palette colors")
           PY
 
       - name: Set up Node.js
@@ -74,7 +79,6 @@ jobs:
           import asyncio, os
           from pathlib import Path
           import edge_tts
-
           text = Path("script/house-moves-every-night.txt").read_text(encoding="utf-8").strip()
           if not text:
               raise SystemExit("Story script is empty")
@@ -145,4 +149,3 @@ jobs:
             engine/out/SFX_timeline.html
             engine/public/voiceover.mp3
           if-no-files-found: error
-
